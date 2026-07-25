@@ -1,11 +1,11 @@
 package com.googsu.boardgame
 
-import android.media.AudioManager
-import android.media.ToneGenerator
+import android.media.MediaPlayer
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import android.view.WindowManager
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
@@ -18,17 +18,23 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.googsu.boardgame.ui.theme.BoardgameTheme
 import kotlinx.coroutines.delay
 import kotlin.random.Random
+import java.util.Locale
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
         setContent {
             BoardgameTheme {
                 Surface(
@@ -44,7 +50,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun MainScreen() {
-    var selectedTab by remember { mutableStateOf(0) }
+    var selectedTab by remember { mutableIntStateOf(0) }
     
     Column(
         modifier = Modifier
@@ -68,21 +74,28 @@ fun MainScreen() {
                 modifier = Modifier.height(64.dp),
                 text = { Text("스톱워치", fontSize = 20.sp, fontWeight = FontWeight.Bold) }
             )
+            Tab(
+                selected = selectedTab == 2,
+                onClick = { selectedTab = 2 },
+                modifier = Modifier.height(64.dp),
+                text = { Text("설정", fontSize = 20.sp, fontWeight = FontWeight.Bold) }
+            )
         }
         
         when (selectedTab) {
             0 -> DiceScreen()
             1 -> StopwatchScreen()
+            2 -> SettingsScreen()
         }
     }
 }
 
 @Composable
 fun DiceScreen() {
-    var diceCount by remember { mutableStateOf(1) }
+    var diceCount by remember { mutableIntStateOf(1) }
     var isRolling by remember { mutableStateOf(false) }
-    var diceValues by remember { mutableStateOf(listOf(1, 1)) }
-    var rotationAngles by remember { mutableStateOf(listOf(0f, 0f)) }
+    var diceValues by remember { mutableStateOf(listOf(1)) }
+    var rotationAngles by remember { mutableStateOf(listOf(0f)) }
     
     val infiniteTransition = rememberInfiniteTransition(label = "dice")
     val diceRotation = infiniteTransition.animateFloat(
@@ -98,10 +111,15 @@ fun DiceScreen() {
     LaunchedEffect(isRolling) {
         if (isRolling) {
             delay(1000)
-            diceValues = List(2) { Random.nextInt(1, 7) }
-            rotationAngles = List(2) { Random.nextFloat() * 360f }
+            diceValues = List(diceCount) { Random.nextInt(1, 7) }
+            rotationAngles = List(diceCount) { Random.nextFloat() * 360f }
             isRolling = false
         }
+    }
+
+    LaunchedEffect(diceCount) {
+        diceValues = List(diceCount) { index -> diceValues.getOrElse(index) { 1 } }
+        rotationAngles = List(diceCount) { index -> rotationAngles.getOrElse(index) { 0f } }
     }
 
     Column(
@@ -111,46 +129,71 @@ fun DiceScreen() {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                "주사위 개수:",
+                "주사위 개수",
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Medium
             )
             Row(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(8.dp)
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                RadioButton(
-                    selected = diceCount == 1,
-                    onClick = { diceCount = 1 },
-                    modifier = Modifier.size(32.dp)
+                OutlinedButton(
+                    onClick = { diceCount = (diceCount - 1).coerceAtLeast(1) },
+                    enabled = diceCount > 1 && !isRolling,
+                    modifier = Modifier.size(56.dp),
+                    contentPadding = PaddingValues(0.dp)
+                ) {
+                    Text("-", fontSize = 28.sp)
+                }
+                Text(
+                    "${diceCount}개",
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.width(72.dp),
+                    textAlign = TextAlign.Center
                 )
-                Text("1개", fontSize = 18.sp)
-                RadioButton(
-                    selected = diceCount == 2,
-                    onClick = { diceCount = 2 },
-                    modifier = Modifier.size(32.dp)
-                )
-                Text("2개", fontSize = 18.sp)
+                OutlinedButton(
+                    onClick = { diceCount = (diceCount + 1).coerceAtMost(6) },
+                    enabled = diceCount < 6 && !isRolling,
+                    modifier = Modifier.size(56.dp),
+                    contentPadding = PaddingValues(0.dp)
+                ) {
+                    Text("+", fontSize = 28.sp)
+                }
             }
         }
 
-        Row(
+        Column(
             modifier = Modifier.height(160.dp),
-            horizontalArrangement = Arrangement.spacedBy(24.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            repeat(diceCount) { index ->
-                DiceView(
-                    value = diceValues[index],
-                    rotation = if (isRolling) diceRotation.value else rotationAngles[index],
-                    modifier = Modifier.size(140.dp)
-                )
+            diceValues
+                .take(diceCount)
+                .withIndex()
+                .chunked(3)
+                .forEach { rowDice ->
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    rowDice.forEach { indexedValue ->
+                        DiceView(
+                            value = indexedValue.value,
+                            rotation = if (isRolling) {
+                                diceRotation.value
+                            } else {
+                                rotationAngles.getOrElse(indexedValue.index) { 0f }
+                            },
+                            modifier = Modifier.size(if (diceCount <= 2) 140.dp else 72.dp)
+                        )
+                    }
+                }
             }
         }
         
@@ -167,13 +210,11 @@ fun DiceScreen() {
             )
         }
 
-        if (diceCount == 2) {
-            Text(
-                text = "합계: ${diceValues[0] + diceValues[1]}",
-                fontSize = 32.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
+        Text(
+            text = "합계: ${diceValues.take(diceCount).sum()}",
+            fontSize = 32.sp,
+            fontWeight = FontWeight.Bold
+        )
     }
 }
 
@@ -239,12 +280,17 @@ fun DiceView(value: Int, rotation: Float, modifier: Modifier = Modifier) {
 
 @Composable
 fun StopwatchScreen() {
+    val context = LocalContext.current
+    val view = LocalView.current
     var isRunning by remember { mutableStateOf(false) }
-    var startTime by remember { mutableStateOf(0L) }
-    var elapsedTime by remember { mutableStateOf(0L) }
-    
-    // ToneGenerator 생성
-    val toneGen = remember { ToneGenerator(AudioManager.STREAM_ALARM, 100) }
+    var alertSoundEnabled by remember { mutableStateOf(true) }
+    var startTime by remember { mutableLongStateOf(0L) }
+    var elapsedTime by remember { mutableLongStateOf(0L) }
+    val finishChime = remember(context) {
+        MediaPlayer.create(context, R.raw.stopwatch_finish_chime).apply {
+            isLooping = true
+        }
+    }
     
     // 깜빡임 애니메이션
     val infiniteTransition = rememberInfiniteTransition(label = "blink")
@@ -258,10 +304,21 @@ fun StopwatchScreen() {
         label = "blink alpha"
     )
     
-    // cleanup
     DisposableEffect(Unit) {
         onDispose {
-            toneGen.release()
+            finishChime.release()
+        }
+    }
+
+    DisposableEffect(isRunning) {
+        val window = (view.context as? ComponentActivity)?.window
+        if (isRunning) {
+            window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+        onDispose {
+            window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
     }
     
@@ -271,28 +328,30 @@ fun StopwatchScreen() {
             startTime = System.currentTimeMillis() - elapsedTime
             while (isRunning) {
                 elapsedTime = System.currentTimeMillis() - startTime
-                val seconds = (elapsedTime / 1000) % 60
-                // 57초 이상일 때 (3초 전부터) 경고음 재생
-                if (seconds >= 57) {
-                    // 띵똥 소리 구현 (높은 음과 낮은 음을 연속 재생)
-                    toneGen.startTone(ToneGenerator.TONE_PROP_BEEP2, 200)
-                    delay(250)  // 첫 번째 음이 끝날 때까지 대기
-                    toneGen.startTone(ToneGenerator.TONE_PROP_BEEP, 200)
-                }
-                delay(10) // UI 업데이트를 위한 짧은 딜레이
+                delay(10)
             }
         }
     }
 
-    // 시간 계산
+    val isAlerting = isRunning && alertSoundEnabled && elapsedTime >= ONE_MINUTE_MS
+
+    LaunchedEffect(isAlerting) {
+        if (isAlerting) {
+            if (!finishChime.isPlaying) {
+                finishChime.seekTo(0)
+                finishChime.start()
+            }
+        } else if (finishChime.isPlaying) {
+            finishChime.pause()
+            finishChime.seekTo(0)
+        }
+    }
+
     val centiseconds = (elapsedTime / 10) % 100
     val seconds = (elapsedTime / 1000) % 60
-    val minutes = (elapsedTime / 60000) % 60
-    
-    // 55초 이상일 때 깜빡임 효과 적용 (5초 전부터)
-    val shouldBlink = seconds >= 55
-    // 57초 이상일 때는 더 빠른 깜빡임 (3초 전부터)
-    val isNearEnd = seconds >= 57
+    val minutes = elapsedTime / 60000
+    val shouldBlink = isRunning && elapsedTime in 55_000L until ONE_MINUTE_MS
+    val isNearEnd = elapsedTime >= ONE_MINUTE_MS
     
     Column(
         modifier = Modifier
@@ -311,7 +370,7 @@ fun StopwatchScreen() {
             ) {
                 // 분
                 Text(
-                    text = String.format("%02d", minutes),
+                    text = String.format(Locale.getDefault(), "%02d", minutes),
                     fontSize = 96.sp,
                     fontWeight = FontWeight.Bold,
                     color = if (isNearEnd) MaterialTheme.colorScheme.error 
@@ -328,7 +387,7 @@ fun StopwatchScreen() {
                 )
                 // 초
                 Text(
-                    text = String.format("%02d", seconds),
+                    text = String.format(Locale.getDefault(), "%02d", seconds),
                     fontSize = 96.sp,
                     fontWeight = FontWeight.Bold,
                     color = if (isNearEnd) MaterialTheme.colorScheme.error 
@@ -345,7 +404,7 @@ fun StopwatchScreen() {
                 )
                 // 1/100초
                 Text(
-                    text = String.format("%02d", centiseconds),
+                    text = String.format(Locale.getDefault(), "%02d", centiseconds),
                     fontSize = 64.sp,
                     fontWeight = FontWeight.Medium,
                     color = if (isNearEnd) MaterialTheme.colorScheme.error 
@@ -356,7 +415,7 @@ fun StopwatchScreen() {
             
             Text(
                 text = when {
-                    isNearEnd -> "1분까지 ${60 - seconds}초 남음! (경고)"
+                    isNearEnd -> if (alertSoundEnabled) "1분 경과 - 알림 반복 중" else "1분 경과"
                     shouldBlink -> "1분까지 ${60 - seconds}초 남음"
                     else -> "분:초.1/100초"
                 },
@@ -406,5 +465,105 @@ fun StopwatchScreen() {
                 )
             }
         }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant
+            )
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        "1분 알림음",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        "1분이 지나면 선택한 소리를 반복 재생",
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = alertSoundEnabled,
+                    onCheckedChange = { alertSoundEnabled = it }
+                )
+            }
+        }
     }
 }
+
+@Composable
+fun SettingsScreen() {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Text(
+            text = "앱 설정",
+            fontSize = 24.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(bottom = 16.dp)
+        )
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp)
+            ) {
+                Text(
+                    text = "스톱워치",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                Text(
+                    text = "실행 중에는 화면이 꺼지지 않고, 1분이 지나면 알림음이 반복됩니다.",
+                    fontSize = 16.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        
+        Spacer(modifier = Modifier.weight(1f))
+        
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.primaryContainer
+            )
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp)
+            ) {
+                Text(
+                    text = "주사위",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+                Text(
+                    text = "1개부터 6개까지 굴릴 수 있고 합계를 바로 확인할 수 있습니다.",
+                    fontSize = 14.sp,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
+        }
+    }
+}
+
+private const val ONE_MINUTE_MS = 60_000L
