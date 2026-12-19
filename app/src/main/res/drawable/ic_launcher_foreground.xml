@@ -1,51 +1,56 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 보드게임유틸 아이콘: 굵은 타이머 링 + 큰 주사위(5) + 점수 말 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    
-    <!-- 주사위 테두리 -->
+
+    <!-- 타이머 링 -->
     <path
-        android:fillColor="#FFFFFF"
-        android:strokeColor="#000000"
-        android:strokeWidth="2"
-        android:pathData="M35,35h38v38h-38z" />
-    
-    <!-- 주사위 점들 (5번) -->
-    <path
-        android:fillColor="#000000"
-        android:pathData="M45,45a4,4 0 1,1 0.001,0" />
-    <path
-        android:fillColor="#000000"
-        android:pathData="M63,45a4,4 0 1,1 0.001,0" />
-    <path
-        android:fillColor="#000000"
-        android:pathData="M54,54a4,4 0 1,1 0.001,0" />
-    <path
-        android:fillColor="#000000"
-        android:pathData="M45,63a4,4 0 1,1 0.001,0" />
-    <path
-        android:fillColor="#000000"
-        android:pathData="M63,63a4,4 0 1,1 0.001,0" />
-    
-    <!-- 스톱워치 외곽선 -->
-    <path
+        android:fillColor="#00000000"
         android:strokeColor="#FFFFFF"
-        android:strokeWidth="4"
+        android:strokeWidth="5"
         android:strokeLineCap="round"
-        android:pathData="M54,54m-40,0a40,40 0 1,1 80,0a40,40 0 1,1 -80,0" />
-    
+        android:pathData="M54,54m-34,0a34,34 0 1,1 68,0a34,34 0 1,1 -68,0" />
+    <!-- 타이머 버튼 -->
+    <path
+        android:fillColor="#FFC107"
+        android:pathData="M48,12h12v7h-12z" />
     <!-- 시계 바늘 -->
     <path
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="3"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFC107"
+        android:strokeWidth="4"
         android:strokeLineCap="round"
-        android:pathData="M54,54L54,30" />
+        android:pathData="M54,54L54,34" />
     <path
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="3"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFC107"
+        android:strokeWidth="4"
         android:strokeLineCap="round"
-        android:pathData="M54,54L70,54" />
+        android:pathData="M54,54L68,60" />
+
+    <!-- 주사위 몸체 (둥근 모서리) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#0B3D3A"
+        android:strokeWidth="2.5"
+        android:pathData="M34,40a6,6 0 0,1 6,-6h28a6,6 0 0,1 6,6v28a6,6 0 0,1 -6,6h-28a6,6 0 0,1 -6,-6z" />
+    <!-- 주사위 점 5개 -->
+    <path
+        android:fillColor="#0B3D3A"
+        android:pathData="M43,43a3.6,3.6 0 1,1 0.001,0" />
+    <path
+        android:fillColor="#0B3D3A"
+        android:pathData="M65,43a3.6,3.6 0 1,1 0.001,0" />
+    <path
+        android:fillColor="#D32F2F"
+        android:pathData="M54,54a4.2,4.2 0 1,1 0.001,0" />
+    <path
+        android:fillColor="#0B3D3A"
+        android:pathData="M43,65a3.6,3.6 0 1,1 0.001,0" />
+    <path
+        android:fillColor="#0B3D3A"
+        android:pathData="M65,65a3.6,3.6 0 1,1 0.001,0" />
 </vector>
