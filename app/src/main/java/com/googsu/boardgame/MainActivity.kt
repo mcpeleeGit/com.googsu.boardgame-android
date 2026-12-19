@@ -1,5 +1,16 @@
 package com.googsu.boardgame
 
+import androidx.compose.foundation.background
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import android.media.MediaPlayer
 import android.os.Bundle
 import android.view.WindowManager
@@ -12,7 +23,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -33,10 +43,8 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -51,10 +59,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
@@ -63,7 +67,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.googsu.boardgame.ui.theme.BoardgameTheme
 import java.util.Locale
-import kotlin.random.Random
 import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
@@ -85,207 +88,42 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun MainScreen() {
-    var selectedTab by remember { mutableIntStateOf(0) }
-    val tabs = listOf("주사위", "순서정하기", "점수판", "스톱워치", "설정")
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    val tabs = listOf("주사위", "순서", "점수판", "스톱워치", "설정")
+    val colors = MaterialTheme.colorScheme
+    val holder = rememberSaveableStateHolder()
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(top = 32.dp),
+        modifier = Modifier.fillMaxSize().safeDrawingPadding().imePadding(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        ScrollableTabRow(
-            selectedTabIndex = selectedTab,
-            modifier = Modifier.height(64.dp),
-            edgePadding = 8.dp
+        Row(
+            Modifier.fillMaxWidth().background(colors.surface).padding(horizontal=8.dp, vertical=8.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             tabs.forEachIndexed { index, title ->
-                Tab(
-                    selected = selectedTab == index,
+                val active = selectedTab == index
+                Surface(
                     onClick = { selectedTab = index },
-                    modifier = Modifier.height(64.dp),
-                    text = { Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
-                )
-            }
-        }
-
-        when (selectedTab) {
-            0 -> DiceScreen()
-            1 -> OrderScreen()
-            2 -> ScoreScreen()
-            3 -> StopwatchScreen()
-            else -> SettingsScreen()
-        }
-    }
-}
-
-// ---------------------------------------------------------------- 주사위
-
-@Composable
-fun DiceScreen() {
-    var diceCount by remember { mutableIntStateOf(1) }
-    var isRolling by remember { mutableStateOf(false) }
-    var diceValues by remember { mutableStateOf(listOf(1)) }
-    var rotationAngles by remember { mutableStateOf(listOf(0f)) }
-    // 최근 굴림 기록 (합계 기준, 최신순 최대 10개) — googsu.com 주사위 페이지의 통계와 같은 개념
-    val rollHistory = remember { mutableStateListOf<Int>() }
-
-    val infiniteTransition = rememberInfiniteTransition(label = "dice")
-    val diceRotation = infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(500, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "dice rotation"
-    )
-
-    LaunchedEffect(isRolling) {
-        if (isRolling) {
-            delay(1000)
-            diceValues = List(diceCount) { Random.nextInt(1, 7) }
-            rotationAngles = List(diceCount) { Random.nextFloat() * 360f }
-            rollHistory.add(0, diceValues.sum())
-            while (rollHistory.size > 10) rollHistory.removeAt(rollHistory.lastIndex)
-            isRolling = false
-        }
-    }
-
-    LaunchedEffect(diceCount) {
-        diceValues = List(diceCount) { index -> diceValues.getOrElse(index) { 1 } }
-        rotationAngles = List(diceCount) { index -> rotationAngles.getOrElse(index) { 0f } }
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(20.dp)
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text("주사위 개수", fontSize = 20.sp, fontWeight = FontWeight.Medium)
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                OutlinedButton(
-                    onClick = { diceCount = (diceCount - 1).coerceAtLeast(1) },
-                    enabled = diceCount > 1 && !isRolling,
-                    modifier = Modifier.size(56.dp),
-                    contentPadding = PaddingValues(0.dp)
-                ) { Text("-", fontSize = 28.sp) }
-                Text(
-                    "${diceCount}개",
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.width(72.dp),
-                    textAlign = TextAlign.Center
-                )
-                OutlinedButton(
-                    onClick = { diceCount = (diceCount + 1).coerceAtMost(6) },
-                    enabled = diceCount < 6 && !isRolling,
-                    modifier = Modifier.size(56.dp),
-                    contentPadding = PaddingValues(0.dp)
-                ) { Text("+", fontSize = 28.sp) }
-            }
-        }
-
-        Column(
-            modifier = Modifier.height(160.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            diceValues.take(diceCount).withIndex().chunked(3).forEach { rowDice ->
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier = Modifier.weight(if (index == 3) 1.3f else 1f).height(48.dp).semantics { selected = active },
+                    color = if (active) colors.primaryContainer else colors.surface,
+                    shape = RoundedCornerShape(14.dp)
                 ) {
-                    rowDice.forEach { indexedValue ->
-                        DiceView(
-                            value = indexedValue.value,
-                            rotation = if (isRolling) diceRotation.value
-                            else rotationAngles.getOrElse(indexedValue.index) { 0f },
-                            modifier = Modifier.size(if (diceCount <= 2) 140.dp else 72.dp)
-                        )
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(title, fontSize=14.sp, fontWeight=if (active) FontWeight.Bold else FontWeight.Medium)
                     }
                 }
             }
         }
 
-        Button(
-            onClick = { isRolling = true },
-            enabled = !isRolling,
-            modifier = Modifier.height(56.dp).width(200.dp)
-        ) {
-            Text(if (isRolling) "굴리는 중..." else "주사위 굴리기", fontSize = 20.sp)
-        }
-
-        Text(
-            text = "합계: ${diceValues.take(diceCount).sum()}",
-            fontSize = 32.sp,
-            fontWeight = FontWeight.Bold
-        )
-
-        if (rollHistory.isNotEmpty()) {
-            val average = rollHistory.average()
-            Text(
-                text = "최근 ${rollHistory.size}회 평균 ${String.format(Locale.getDefault(), "%.1f", average)} · 최고 ${rollHistory.max()}",
-                fontSize = 16.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                text = rollHistory.joinToString(" · "),
-                fontSize = 16.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-        }
-    }
-}
-
-@Composable
-fun DiceView(value: Int, rotation: Float, modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        rotate(rotation) {
-            drawRect(color = Color.White, topLeft = Offset.Zero, size = size)
-            drawRect(
-                color = Color.Black,
-                topLeft = Offset.Zero,
-                size = size,
-                style = Stroke(width = 6f)
-            )
-            val dotRadius = size.minDimension / 8
-            val center = Offset(size.width / 2, size.height / 2)
-            val left = size.width * 0.25f
-            val right = size.width * 0.75f
-            val top = size.height * 0.25f
-            val middle = size.height * 0.5f
-            val bottom = size.height * 0.75f
-            val pipColor = if (value == 1) Color(0xFFD32F2F) else Color.Black
-            val pips = when (value) {
-                1 -> listOf(center)
-                2 -> listOf(Offset(left, top), Offset(right, bottom))
-                3 -> listOf(Offset(left, top), center, Offset(right, bottom))
-                4 -> listOf(
-                    Offset(left, top), Offset(right, top),
-                    Offset(left, bottom), Offset(right, bottom)
-                )
-                5 -> listOf(
-                    Offset(left, top), Offset(right, top), center,
-                    Offset(left, bottom), Offset(right, bottom)
-                )
-                else -> listOf(
-                    Offset(left, top), Offset(right, top),
-                    Offset(left, middle), Offset(right, middle),
-                    Offset(left, bottom), Offset(right, bottom)
-                )
+        holder.SaveableStateProvider(selectedTab) {
+            when (selectedTab) {
+                0 -> DiceScreen()
+                1 -> OrderScreen()
+                2 -> ScoreScreen()
+                3 -> StopwatchScreen()
+                else -> SettingsScreen()
             }
-            pips.forEach { drawCircle(pipColor, dotRadius, it) }
         }
     }
 }
@@ -307,11 +145,11 @@ fun OrderScreen() {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp),
+            .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text("선플레이어와 순서를 무작위로 정합니다", fontSize = 18.sp, fontWeight = FontWeight.Medium)
+        Text("플레이 순서 정하기", fontSize = 18.sp, fontWeight = FontWeight.Bold)
 
         Row(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -348,7 +186,7 @@ fun OrderScreen() {
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(
                         containerColor = if (rank == 0) MaterialTheme.colorScheme.primaryContainer
-                        else MaterialTheme.colorScheme.surfaceVariant
+                        else MaterialTheme.colorScheme.surface
                     )
                 ) {
                     Row(
@@ -411,7 +249,7 @@ fun ScoreScreen() {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp),
+            .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Text(
@@ -431,7 +269,7 @@ fun ScoreScreen() {
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(
                         containerColor = if (isLeader) MaterialTheme.colorScheme.primaryContainer
-                        else MaterialTheme.colorScheme.surfaceVariant
+                        else MaterialTheme.colorScheme.surface
                     )
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
@@ -478,17 +316,20 @@ fun ScoreScreen() {
                     if (players.size < 8) players.add(PlayerScore("플레이어 ${players.size + 1}", 0))
                 },
                 enabled = players.size < 8,
+                contentPadding = PaddingValues(2.dp),
                 modifier = Modifier.weight(1f).height(52.dp)
-            ) { Text("플레이어 추가", fontSize = 16.sp) }
+            ) { Text("인원 추가", fontSize = 16.sp) }
             OutlinedButton(
                 onClick = { if (players.size > 2) players.removeAt(players.lastIndex) },
                 enabled = players.size > 2,
+                contentPadding = PaddingValues(2.dp),
                 modifier = Modifier.weight(1f).height(52.dp)
-            ) { Text("플레이어 삭제", fontSize = 16.sp) }
+            ) { Text("인원 삭제", fontSize = 16.sp) }
             Button(
                 onClick = {
                     for (i in players.indices) players[i] = players[i].copy(score = 0)
                 },
+                contentPadding = PaddingValues(2.dp),
                 modifier = Modifier.weight(1f).height(52.dp)
             ) { Text("점수 초기화", fontSize = 16.sp) }
         }
@@ -571,8 +412,8 @@ fun StopwatchScreen() {
 
     Column(
         modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
+            .fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -583,13 +424,13 @@ fun StopwatchScreen() {
         ) {
             Text(
                 text = String.format(Locale.getDefault(), "%02d:%02d", minutes, seconds),
-                fontSize = 88.sp,
+                fontSize = 62.sp,
                 fontWeight = FontWeight.Bold,
                 color = timeColor
             )
             Text(
                 text = "." + String.format(Locale.getDefault(), "%02d", centiseconds),
-                fontSize = 56.sp,
+                fontSize = 36.sp,
                 fontWeight = FontWeight.Medium,
                 color = timeColor
             )
@@ -599,7 +440,7 @@ fun StopwatchScreen() {
             text = when {
                 isNearEnd -> if (alertSoundEnabled) "1분 경과 - 알림 반복 중" else "1분 경과"
                 shouldBlink -> "1분까지 ${60 - seconds}초 남음"
-                else -> "분:초.1/100초"
+                else -> "1분 알림 스톱워치"
             },
             fontSize = 16.sp,
             color = when {
@@ -616,7 +457,7 @@ fun StopwatchScreen() {
         Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             Button(
                 onClick = { isRunning = !isRunning },
-                modifier = Modifier.width(160.dp).height(56.dp),
+                modifier = Modifier.weight(1f).height(56.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = when {
                         isNearEnd -> MaterialTheme.colorScheme.error
@@ -626,13 +467,13 @@ fun StopwatchScreen() {
                 )
             ) { Text(if (isRunning) "정지" else "시작", fontSize = 20.sp) }
 
-            Button(
+            OutlinedButton(
                 onClick = {
                     isRunning = false
                     elapsedTime = 0
                 },
-                modifier = Modifier.width(160.dp).height(56.dp)
-            ) { Text("리셋", fontSize = 20.sp) }
+                modifier = Modifier.weight(1f).height(56.dp)
+            ) { Text("초기화", fontSize = 20.sp) }
         }
 
         Spacer(modifier = Modifier.height(24.dp))
@@ -640,7 +481,7 @@ fun StopwatchScreen() {
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant
+                containerColor = MaterialTheme.colorScheme.surface
             )
         ) {
             Row(
@@ -648,8 +489,8 @@ fun StopwatchScreen() {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
-                    Text("1분 알림음", fontSize = 18.sp, fontWeight = FontWeight.Medium)
+                Column(Modifier.weight(1f)) {
+                    Text("1분 알림음", fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     Text(
                         "1분이 지나면 선택한 소리를 반복 재생",
                         fontSize = 14.sp,
@@ -671,12 +512,12 @@ fun StopwatchScreen() {
 fun SettingsScreen() {
     Column(
         modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
+            .fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text(
-            text = "앱 설정",
+            text = "도구 사용법",
             fontSize = 24.sp,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(bottom = 8.dp)
@@ -684,7 +525,7 @@ fun SettingsScreen() {
 
         val features = listOf(
             "주사위" to "1개부터 6개까지 굴리고 합계와 최근 기록·평균을 확인할 수 있습니다.",
-            "순서정하기" to "2명부터 8명까지 이름을 적고 선플레이어와 순서를 무작위로 정합니다.",
+            "순서정하기" to "2명부터 8명까지 이름을 적고 플레이 순서 정하기.",
             "점수판" to "플레이어별 점수를 -5부터 +10까지 버튼으로 빠르게 더하고 뺍니다. 1위는 색으로 표시됩니다.",
             "스톱워치" to "실행 중에는 화면이 꺼지지 않고, 55초부터 깜빡이며 1분이 지나면 알림음이 반복됩니다."
         )
@@ -692,10 +533,11 @@ fun SettingsScreen() {
         features.forEach { (title, description) ->
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text(title, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+                    Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     Text(
                         description,
                         fontSize = 15.sp,
